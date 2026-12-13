@@ -1,0 +1,1556 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Miller Indices Simulator - Crystal Structure Interactive Learning Tool</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TrackballControls.js"></script>
+
+    <style>
+        :root {
+            --bg-dark: #090d16;
+            --panel-bg: #111827;
+            --card-bg: #1f2937;
+            --border-color: #374151;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --accent-cyan: #38bdf8;
+            --accent-purple: #c084fc;
+            --accent-amber: #f59e0b;
+            --accent-red: #ef4444;
+            --accent-green: #22c55e;
+            --accent-blue: #3b82f6;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* HEADER */
+        header {
+            background-color: var(--panel-bg);
+            border-bottom: 1px solid var(--border-color);
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 60px;
+            z-index: 10;
+        }
+
+        .header-title h1 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--accent-cyan);
+            letter-spacing: 0.5px;
+        }
+
+        .header-title p {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        /* MAIN LAYOUT */
+        .app-container {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 60px);
+            position: relative;
+        }
+
+        /* SIDEBARS */
+        .sidebar {
+            width: 320px;
+            background-color: var(--panel-bg);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            z-index: 5;
+        }
+
+        .sidebar.right {
+            width: 290px;
+            border-right: none;
+            border-left: 1px solid var(--border-color);
+        }
+
+        .panel-section {
+            padding: 15px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .panel-section h2 {
+            font-size: 0.85rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--accent-cyan);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-bottom: 5px;
+        }
+
+        select, input[type="text"], input[type="number"] {
+            width: 100%;
+            padding: 8px 10px;
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-main);
+            font-size: 0.85rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        select:focus, input:focus {
+            border-color: var(--accent-cyan);
+        }
+
+        /* BUTTONS & PRESETS */
+        .btn {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 600;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+
+        .btn:hover {
+            background-color: var(--border-color);
+            border-color: var(--accent-cyan);
+        }
+
+        .btn-primary {
+            background-color: #0284c7;
+            border-color: #38bdf8;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: #0369a1;
+        }
+
+        .preset-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        /* TOGGLES & SLIDERS */
+        .toggle-group {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .toggle-group span {
+            font-size: 0.8rem;
+            color: var(--text-main);
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 38px;
+            height: 20px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider-switch {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            transition: .3s;
+            border-radius: 20px;
+        }
+
+        .slider-switch:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 2px;
+            bottom: 2px;
+            background-color: var(--text-muted);
+            transition: .3s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider-switch {
+            background-color: #0284c7;
+            border-color: var(--accent-cyan);
+        }
+
+        input:checked + .slider-switch:before {
+            transform: translateX(18px);
+            background-color: white;
+        }
+
+        .range-group {
+            margin-bottom: 10px;
+        }
+
+        .range-group-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 4px;
+            background: var(--card-bg);
+            border-radius: 2px;
+            accent-color: var(--accent-cyan);
+        }
+
+        /* CANVAS AREA */
+        .canvas-container {
+            flex: 1;
+            position: relative;
+            background: radial-gradient(circle at center, #111827 0%, #090d16 100%);
+            overflow: hidden;
+        }
+
+        #three-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* CAMERA OVERLAY CONTROLS */
+        .camera-controls {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            display: flex;
+            gap: 6px;
+            background: rgba(17, 24, 39, 0.85);
+            padding: 6px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            backdrop-filter: blur(4px);
+            z-index: 2;
+        }
+
+        .camera-controls .btn {
+            padding: 6px 10px;
+            font-size: 0.75rem;
+        }
+
+        /* HOVER TOOLTIP */
+        #tooltip {
+            position: absolute;
+            display: none;
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid var(--accent-cyan);
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 0.75rem;
+            color: white;
+            pointer-events: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            z-index: 10;
+        }
+
+        /* CALCULATION & MATH BOX */
+        .calc-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 8px;
+        }
+
+        .calc-step {
+            margin-bottom: 8px;
+            font-size: 0.8rem;
+        }
+
+        .calc-step-title {
+            color: var(--text-muted);
+            font-size: 0.7rem;
+            text-transform: uppercase;
+        }
+
+        .calc-step-value {
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            color: var(--accent-amber);
+            font-size: 0.95rem;
+            margin-top: 2px;
+        }
+
+        .miller-output {
+            text-align: center;
+            padding: 10px;
+            background: rgba(56, 189, 248, 0.1);
+            border: 1px solid var(--accent-cyan);
+            border-radius: 6px;
+            margin-top: 10px;
+        }
+
+        .miller-output-text {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--accent-cyan);
+            letter-spacing: 2px;
+        }
+
+        .overbar {
+            text-decoration: overline;
+            display: inline-block;
+        }
+
+        .alert-box {
+            padding: 8px 10px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            margin-top: 8px;
+            display: none;
+        }
+
+        .alert-warning {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid var(--accent-red);
+            color: #fca5a5;
+        }
+
+        .alert-info {
+            background: rgba(245, 158, 11, 0.15);
+            border: 1px solid var(--accent-amber);
+            color: #fcd34d;
+        }
+
+        .edu-guide {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        .edu-guide ol {
+            padding-left: 15px;
+            margin-top: 6px;
+        }
+
+        .edu-guide li {
+            margin-bottom: 4px;
+        }
+
+        /* CUSTOM SCROLLBAR */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--panel-bg);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent-cyan);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-title">
+            <h1>3D MILLER INDICES SIMULATOR</h1>
+            <p>Crystal Structure Interactive Learning Tool | Fisika Zat Padat</p>
+        </div>
+    </header>
+
+    <div class="app-container">
+        <div class="sidebar">
+            <div class="panel-section">
+                <h2>Mode Simulasi</h2>
+                <div class="form-group">
+                    <select id="sim-mode">
+                        <option value="plane">Miller Plane (hkl)</option>
+                        <option value="direction">Crystal Direction [uvw]</option>
+                        <option value="family">Family of Planes {hkl}</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="panel-plane" class="panel-section">
+                <h2>Miller Plane Intercepts</h2>
+                
+                <div class="form-group">
+                    <label>X Intercept (Sumbu X)</label>
+                    <select id="intercept-x" class="intercept-select" data-axis="x"></select>
+                </div>
+
+                <div class="form-group">
+                    <label>Y Intercept (Sumbu Y)</label>
+                    <select id="intercept-y" class="intercept-select" data-axis="y"></select>
+                </div>
+
+                <div class="form-group">
+                    <label>Z Intercept (Sumbu Z)</label>
+                    <select id="intercept-z" class="intercept-select" data-axis="z"></select>
+                </div>
+
+                <label style="font-size: 0.75rem; color: var(--text-muted); margin-top: 8px; display: block;">Presets Bidang Kristal:</label>
+                <div class="preset-grid">
+                    <button class="btn btn-preset" data-preset="1,inf,inf">(100)</button>
+                    <button class="btn btn-preset" data-preset="1,1,inf">(110)</button>
+                    <button class="btn btn-preset" data-preset="1,1,1">(111)</button>
+                    <button class="btn btn-preset" data-preset="0.5,1,inf">(210)</button>
+                    <button class="btn btn-preset" data-preset="1,inf,0.5">(102)</button>
+                    <button class="btn btn-preset" data-preset="-1,inf,0.5">(1̄02)</button>
+                </div>
+            </div>
+
+            <div id="panel-direction" class="panel-section" style="display: none;">
+                <h2>Crystal Direction [uvw]</h2>
+                <div class="form-group">
+                    <label>Komponen u (X)</label>
+                    <input type="number" id="dir-u" value="1" step="1">
+                </div>
+                <div class="form-group">
+                    <label>Komponen v (Y)</label>
+                    <input type="number" id="dir-v" value="1" step="1">
+                </div>
+                <div class="form-group">
+                    <label>Komponen w (Z)</label>
+                    <input type="number" id="dir-w" value="1" step="1">
+                </div>
+            </div>
+
+            <div id="panel-family" class="panel-section" style="display: none;">
+                <h2>Family of Planes {hkl}</h2>
+                <div class="form-group">
+                    <label>Pilih Keluarga Bidang:</label>
+                    <select id="family-select">
+                        <option value="100">{100} - 6 Bidang Ekuivalen</option>
+                        <option value="110">{110} - 12 Bidang Ekuivalen</option>
+                        <option value="111">{111} - 8 Bidang Ekuivalen</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <h2>Opsi Titik Koordinat</h2>
+                <div class="form-group">
+                    <label>Tambah Koordinat Kustom</label>
+                    <div style="display: flex; gap: 6px;">
+                        <input type="text" id="custom-coord-input" placeholder="misal: 1/5, 2/3, 2">
+                        <button class="btn btn-primary" id="btn-add-coord">+</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <h2>Perhitungan Indeks Miller</h2>
+                <div id="alert-message" class="alert-box"></div>
+
+                <div class="calc-card">
+                    <div class="calc-step">
+                        <div class="calc-step-title">1. Intercepts (X, Y, Z)</div>
+                        <div id="calc-intercepts" class="calc-step-value">(1, 1, ∞)</div>
+                    </div>
+                    <div class="calc-step">
+                        <div class="calc-step-title">2. Reciprocal (1 / Intercept)</div>
+                        <div id="calc-reciprocal" class="calc-step-value">1, 1, 0</div>
+                    </div>
+                    <div class="calc-step">
+                        <div class="calc-step-title">3. Rasio Bulat Terkecil</div>
+                        <div id="calc-ratio" class="calc-step-value">1 : 1 : 0</div>
+                    </div>
+                    <div class="miller-output">
+                        <div class="calc-step-title">Indeks Miller (hkl)</div>
+                        <div id="calc-miller" class="miller-output-text">(110)</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <h2>Cara Menentukan Indeks Miller</h2>
+                <div class="edu-guide">
+                    <ol>
+                        <li><b>Tentukan Intercept:</b> Cari titik potong bidang terhadap sumbu X, Y, Z. Jika sejajar, nilai = ∞.</li>
+                        <li><b>Hitung Kebalikan (Reciprocal):</b> Ambil nilai 1/Intercept. Nilai 1/∞ = 0.</li>
+                        <li><b>Sederhanakan:</b> Kalikan dengan KPK hingga diperoleh rasio bilangan bulat terkecil.</li>
+                        <li><b>Tulis Notasi (hkl):</b> Hasil ditulis dalam tanda kurung. Nilai negatif ditulis dengan garis atas (overbar).</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+
+        <div class="canvas-container">
+            <div class="camera-controls">
+                <button class="btn" id="btn-reset-view">Reset View</button>
+                <button class="btn" id="btn-top-view">Top</button>
+                <button class="btn" id="btn-front-view">Front</button>
+                <button class="btn" id="btn-side-view">Side</button>
+            </div>
+
+            <div id="tooltip"></div>
+            <div id="three-canvas"></div>
+        </div>
+
+        <div class="sidebar right">
+            <div class="panel-section">
+                <h2>Pengaturan Sumbu (Axis)</h2>
+                <div class="toggle-group">
+                    <span>Tampilkan Sumbu X</span>
+                    <label class="switch"><input type="checkbox" id="toggle-axis-x" checked><span class="slider-switch"></span></label>
+                </div>
+                <div class="toggle-group">
+                    <span>Tampilkan Sumbu Y</span>
+                    <label class="switch"><input type="checkbox" id="toggle-axis-y" checked><span class="slider-switch"></span></label>
+                </div>
+                <div class="toggle-group">
+                    <span>Tampilkan Sumbu Z</span>
+                    <label class="switch"><input type="checkbox" id="toggle-axis-z" checked><span class="slider-switch"></span></label>
+                </div>
+                <div class="toggle-group">
+                    <span>Sumbu Negatif</span>
+                    <label class="switch"><input type="checkbox" id="toggle-axis-neg" checked><span class="slider-switch"></span></label>
+                </div>
+                <div class="range-group">
+                    <div class="range-group-header"><span>Panjang Sumbu X</span><span id="val-axis-len-x">2.0</span></div>
+                    <input type="range" id="range-axis-len-x" min="1" max="5" step="0.5" value="2.0">
+                </div>
+                <div class="range-group">
+                    <div class="range-group-header"><span>Panjang Sumbu Y</span><span id="val-axis-len-y">2.0</span></div>
+                    <input type="range" id="range-axis-len-y" min="1" max="5" step="0.5" value="2.0">
+                </div>
+                <div class="range-group">
+                    <div class="range-group-header"><span>Panjang Sumbu Z</span><span id="val-axis-len-z">2.0</span></div>
+                    <input type="range" id="range-axis-len-z" min="1" max="5" step="0.5" value="2.0">
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <h2>Pengaturan Grid & Oktan</h2>
+                <div class="toggle-group">
+                    <span>Tampilkan Grid 3D</span>
+                    <label class="switch"><input type="checkbox" id="toggle-grid" checked><span class="slider-switch"></span></label>
+                </div>
+                <div class="range-group">
+                    <div class="range-group-header"><span>Grid Opacity</span><span id="val-grid-opacity">0.2</span></div>
+                    <input type="range" id="range-grid-opacity" min="0.05" max="0.8" step="0.05" value="0.2">
+                </div>
+                <div class="toggle-group">
+                    <span>Tampilkan 8 Oktan</span>
+                    <label class="switch"><input type="checkbox" id="toggle-octants"><span class="slider-switch"></span></label>
+                </div>
+                <div class="toggle-group">
+                    <span>Label Oktan</span>
+                    <label class="switch"><input type="checkbox" id="toggle-octant-labels"><span class="slider-switch"></span></label>
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <h2>Titik & Label Koordinat</h2>
+                <div class="toggle-group">
+                    <span>Tampilkan Titik Markers</span>
+                    <label class="switch"><input type="checkbox" id="toggle-points" checked><span class="slider-switch"></span></label>
+                </div>
+                <div class="toggle-group">
+                    <span>Label Nilai Koordinat</span>
+                    <label class="switch"><input type="checkbox" id="toggle-point-labels" checked><span class="slider-switch"></span></label>
+                </div>
+                <div class="range-group">
+                    <div class="range-group-header"><span>Ukuran Titik Marker</span><span id="val-point-size">1.0</span></div>
+                    <input type="range" id="range-point-size" min="0.5" max="2.5" step="0.1" value="1.0">
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <h2>Pengaturan Tampilan Bidang</h2>
+                <div class="toggle-group">
+                    <span>Tampilkan Bidang (Plane)</span>
+                    <label class="switch"><input type="checkbox" id="toggle-show-plane" checked><span class="slider-switch"></span></label>
+                </div>
+                <div class="toggle-group">
+                    <span>Tampilkan Wireframe</span>
+                    <label class="switch"><input type="checkbox" id="toggle-plane-wireframe" checked><span class="slider-switch"></span></label>
+                </div>
+                <div class="toggle-group">
+                    <span>Titik Intersept Highlight</span>
+                    <label class="switch"><input type="checkbox" id="toggle-intercept-points" checked><span class="slider-switch"></span></label>
+                </div>
+                <div class="toggle-group">
+                    <span>Garis Hubung Intersept</span>
+                    <label class="switch"><input type="checkbox" id="toggle-intercept-lines" checked><span class="slider-switch"></span></label>
+                </div>
+                <div class="range-group">
+                    <div class="range-group-header"><span>Transparansi Bidang</span><span id="val-plane-opacity">0.6</span></div>
+                    <input type="range" id="range-plane-opacity" min="0.1" max="1.0" step="0.05" value="0.6">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ==========================================================================
+           3D MILLER INDICES SIMULATOR - CORE ARCHITECTURE
+           ========================================================================== */
+
+        // APP STATE
+        const state = {
+            mode: 'plane', // 'plane' | 'direction' | 'family'
+            intercepts: { x: '1', y: '1', z: 'inf' },
+            direction: { u: 1, v: 1, w: 1 },
+            family: '100',
+            ticks: [
+                { str: '-1', val: -1 },
+                { str: '-1/2', val: -0.5 },
+                { str: '-1/3', val: -1/3 },
+                { str: '-1/4', val: -0.25 },
+                { str: '1/4', val: 0.25 },
+                { str: '1/3', val: 1/3 },
+                { str: '1/2', val: 0.5 },
+                { str: '1', val: 1 }
+            ],
+            axisLength: { x: 2.0, y: 2.0, z: 2.0 },
+            selectedPoint: null
+        };
+
+        const settings = {
+            axis: { x: true, y: true, z: true, neg: true },
+            grid: { show: true, opacity: 0.2 },
+            octants: { show: false, labels: false },
+            points: { show: true, labels: true, size: 1.0 },
+            plane: { show: true, wireframe: true, opacity: 0.6, showPoints: true, showLines: true }
+        };
+
+        // THREE.JS GLOBALS
+        let scene, camera, renderer, controls;
+        let axesGroup, gridGroup, pointsGroup, octantsGroup, planeMesh, wireframeMesh, interceptPointsGroup, interceptLinesGroup, directionGroup, familyGroup;
+        let raycaster, mouse;
+        const clickablePoints = [];
+
+        // DOM ELEMENTS
+        const canvasContainer = document.getElementById('three-canvas');
+        const tooltip = document.getElementById('tooltip');
+
+        /* ==========================================================================
+           MATH & UTILITIES
+           ========================================================================== */
+
+        function gcd(a, b) {
+            a = Math.abs(a);
+            b = Math.abs(b);
+            while (b) { let t = b; b = a % b; a = t; }
+            return a;
+        }
+
+        function gcd3(a, b, c) {
+            return gcd(gcd(a, b), c);
+        }
+
+        function parseFraction(str) {
+            if (str === 'inf' || str === '∞' || str === 'Infinity') return Infinity;
+            if (str === '-inf' || str === '-∞') return -Infinity;
+            if (str.includes('/')) {
+                const parts = str.split('/');
+                const num = parseFloat(parts[0]);
+                const den = parseFloat(parts[1]);
+                if (den === 0) return Infinity;
+                return num / den;
+            }
+            return parseFloat(str);
+        }
+
+        function floatToFraction(val, maxDenom = 12) {
+            if (Math.abs(val) < 1e-6) return { n: 0, d: 1 };
+            if (!isFinite(val)) return { n: 1, d: 0 };
+            let sign = val < 0 ? -1 : 1;
+            val = Math.abs(val);
+            let bestN = 1, bestD = 1, minErr = 1e9;
+            for (let d = 1; d <= maxDenom; d++) {
+                let n = Math.round(val * d);
+                let err = Math.abs(val - n / d);
+                if (err < minErr) {
+                    minErr = err;
+                    bestN = n;
+                    bestD = d;
+                }
+            }
+            return { n: sign * bestN, d: bestD };
+        }
+
+        function formatOverbarHtml(val) {
+            if (val < 0) return `<span class="overbar">${Math.abs(val)}</span>`;
+            return `${val}`;
+        }
+
+        function formatOverbarUnicode(val) {
+            if (val < 0) return `${Math.abs(val)}\u0304`; // Combining overline unicode
+            return `${val}`;
+        }
+
+        function calculateMillerIndices(ixStr, iyStr, izStr) {
+            const ix = parseFraction(ixStr);
+            const iy = parseFraction(iyStr);
+            const iz = parseFraction(izStr);
+
+            // Validation 1: All infinity
+            if (!isFinite(ix) && !isFinite(iy) && !isFinite(iz)) {
+                return { error: "Bidang tidak dapat ditentukan karena semua intercept bernilai tak hingga (∞)." };
+            }
+
+            // Validation 2: Zero intercept
+            if (ix === 0 || iy === 0 || iz === 0) {
+                return { warning: "Intercept bernilai 0 berarti bidang melalui titik origin (0,0,0). Membutuhkan pergeseran sumbu." };
+            }
+
+            // Reciprocals
+            const rx = isFinite(ix) ? 1 / ix : 0;
+            const ry = isFinite(iy) ? 1 / iy : 0;
+            const rz = isFinite(iz) ? 1 / iz : 0;
+
+            // Fractions
+            const fx = floatToFraction(rx);
+            const fy = floatToFraction(ry);
+            const fz = floatToFraction(rz);
+
+            // Common denominator (KPK)
+            let lcmDen = (fx.d * fy.d) / gcd(fx.d, fy.d);
+            lcmDen = (lcmDen * fz.d) / gcd(lcmDen, fz.d);
+
+            let h = Math.round(fx.n * (lcmDen / fx.d));
+            let k = Math.round(fy.n * (lcmDen / fy.d));
+            let l = Math.round(fz.n * (lcmDen / fz.d));
+
+            // Simplify by GCD
+            let g = gcd3(h, k, l);
+            if (g > 0) {
+                h = Math.round(h / g);
+                k = Math.round(k / g);
+                l = Math.round(l / g);
+            }
+
+            return {
+                intercepts: `(${ixStr}, ${iyStr}, ${izStr})`,
+                reciprocal: `${rx.toFixed(2).replace('.00','')}, ${ry.toFixed(2).replace('.00','')}, ${rz.toFixed(2).replace('.00','')}`,
+                ratio: `${h} : ${k} : ${l}`,
+                millerHtml: `(${formatOverbarHtml(h)}${formatOverbarHtml(k)}${formatOverbarHtml(l)})`,
+                millerPlain: `(${h}${k}${l})`,
+                h, k, l
+            };
+        }
+
+        /* ==========================================================================
+           THREE.JS INITIALIZATION & SCENE SETUP
+           ========================================================================== */
+
+        function initThree() {
+            const width = canvasContainer.clientWidth;
+            const height = canvasContainer.clientHeight;
+
+            scene = new THREE.Scene();
+
+            camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+            camera.position.set(3.5, 3.0, 4.5);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            canvasContainer.appendChild(renderer.domElement);
+
+            controls = new THREE.TrackballControls(camera, renderer.domElement);
+            controls.rotateSpeed = 3.0;
+            controls.zoomSpeed = 1.2;
+            controls.panSpeed = 0.8;
+            controls.staticMoving = false;
+            controls.dynamicDampingFactor = 0.12;
+
+            // LIGHTS
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+            scene.add(ambientLight);
+
+            const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight1.position.set(5, 10, 7);
+            scene.add(dirLight1);
+
+            const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 0.4);
+            dirLight2.position.set(-5, -5, -5);
+            scene.add(dirLight2);
+
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+
+            // GROUPS
+            axesGroup = new THREE.Group();
+            gridGroup = new THREE.Group();
+            pointsGroup = new THREE.Group();
+            octantsGroup = new THREE.Group();
+            directionGroup = new THREE.Group();
+            familyGroup = new THREE.Group();
+
+            scene.add(axesGroup);
+            scene.add(gridGroup);
+            scene.add(pointsGroup);
+            scene.add(octantsGroup);
+            scene.add(directionGroup);
+            scene.add(familyGroup);
+
+            window.addEventListener('resize', onWindowResize);
+            renderer.domElement.addEventListener('mousemove', onMouseMove);
+            renderer.domElement.addEventListener('click', onCanvasClick);
+
+            buildAllVisuals();
+            animate();
+        }
+
+        /* ==========================================================================
+           TEXT SPRITE CREATOR
+           ========================================================================== */
+
+        function createTextSprite(text, color = '#ffffff', fontSize = 24, bgColor = null) {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 256;
+            canvas.height = 128;
+
+            if (bgColor) {
+                ctx.fillStyle = bgColor;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+
+            ctx.font = `Bold ${fontSize}px sans-serif`;
+            ctx.fillStyle = color;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.needsUpdate = true;
+            const spriteMaterial = new THREE.SpriteMaterial({ map: texture, depthTest: false, transparent: true });
+            const sprite = new THREE.Sprite(spriteMaterial);
+            sprite.scale.set(0.6, 0.3, 1);
+            return sprite;
+        }
+
+        /* ==========================================================================
+           VISUAL BUILDERS (AXES, TICKS, GRID, OCTANTS, PLANE)
+           ========================================================================== */
+
+        function buildAxes() {
+            while(axesGroup.children.length > 0) axesGroup.remove(axesGroup.children[0]);
+
+            const lx = state.axisLength.x;
+            const ly = state.axisLength.y;
+            const lz = state.axisLength.z;
+
+            // X Axis (Red)
+            if (settings.axis.x) {
+                createArrowAxis(new THREE.Vector3(0,0,0), new THREE.Vector3(lx, 0, 0), 0xef4444);
+                if (settings.axis.neg) createArrowAxis(new THREE.Vector3(0,0,0), new THREE.Vector3(-lx, 0, 0), 0xef4444, true);
+                
+                const sprX = createTextSprite('+X', '#ef4444', 28);
+                sprX.position.set(lx + 0.25, 0, 0);
+                axesGroup.add(sprX);
+
+                if (settings.axis.neg) {
+                    const sprXneg = createTextSprite('-X', '#ef4444', 28);
+                    sprXneg.position.set(-lx - 0.25, 0, 0);
+                    axesGroup.add(sprXneg);
+                }
+            }
+
+            // Y Axis (Green)
+            if (settings.axis.y) {
+                createArrowAxis(new THREE.Vector3(0,0,0), new THREE.Vector3(0, ly, 0), 0x22c55e);
+                if (settings.axis.neg) createArrowAxis(new THREE.Vector3(0,0,0), new THREE.Vector3(0, -ly, 0), 0x22c55e, true);
+
+                const sprY = createTextSprite('+Y', '#22c55e', 28);
+                sprY.position.set(0, ly + 0.25, 0);
+                axesGroup.add(sprY);
+
+                if (settings.axis.neg) {
+                    const sprYneg = createTextSprite('-Y', '#22c55e', 28);
+                    sprYneg.position.set(0, -ly - 0.25, 0);
+                    axesGroup.add(sprYneg);
+                }
+            }
+
+            // Z Axis (Blue)
+            if (settings.axis.z) {
+                createArrowAxis(new THREE.Vector3(0,0,0), new THREE.Vector3(0, 0, lz), 0x3b82f6);
+                if (settings.axis.neg) createArrowAxis(new THREE.Vector3(0,0,0), new THREE.Vector3(0, 0, -lz), 0x3b82f6, true);
+
+                const sprZ = createTextSprite('+Z', '#3b82f6', 28);
+                sprZ.position.set(0, 0, lz + 0.25);
+                axesGroup.add(sprZ);
+
+                if (settings.axis.neg) {
+                    const sprZneg = createTextSprite('-Z', '#3b82f6', 28);
+                    sprZneg.position.set(0, 0, -lz - 0.25);
+                    axesGroup.add(sprZneg);
+                }
+            }
+
+            // Origin Label
+            const sprO = createTextSprite('O', '#9ca3af', 24);
+            sprO.position.set(-0.12, -0.12, -0.12);
+            axesGroup.add(sprO);
+        }
+
+        function createArrowAxis(from, to, colorHex, isDashed = false) {
+            const dir = new THREE.Vector3().subVectors(to, from);
+            const len = dir.length();
+            dir.normalize();
+
+            if (!isDashed) {
+                const arrow = new THREE.ArrowHelper(dir, from, len, colorHex, 0.15, 0.08);
+                axesGroup.add(arrow);
+            } else {
+                const geo = new THREE.BufferGeometry().setFromPoints([from, to]);
+                const mat = new THREE.LineDashedMaterial({ color: colorHex, dashSize: 0.08, gapSize: 0.04, linewidth: 2 });
+                const line = new THREE.Line(geo, mat);
+                line.computeLineDistances();
+                axesGroup.add(line);
+            }
+        }
+
+        function buildGrid() {
+            while(gridGroup.children.length > 0) gridGroup.remove(gridGroup.children[0]);
+
+            if (!settings.grid.show) return;
+
+            const maxL = Math.max(state.axisLength.x, state.axisLength.y, state.axisLength.z);
+            const size = maxL * 2;
+            const divisions = Math.round(maxL * 4);
+
+            const gridXZ = new THREE.GridHelper(size, divisions, 0x38bdf8, 0x374151);
+            gridXZ.material.opacity = settings.grid.opacity;
+            gridXZ.material.transparent = true;
+            gridGroup.add(gridXZ);
+        }
+
+        function buildPoints() {
+            while(pointsGroup.children.length > 0) pointsGroup.remove(pointsGroup.children[0]);
+            clickablePoints.length = 0;
+
+            if (!settings.points.show) return;
+
+            const axes = [
+                { name: 'x', dir: new THREE.Vector3(1, 0, 0), color: 0xef4444, maxL: state.axisLength.x },
+                { name: 'y', dir: new THREE.Vector3(0, 1, 0), color: 0x22c55e, maxL: state.axisLength.y },
+                { name: 'z', dir: new THREE.Vector3(0, 0, 1), color: 0x3b82f6, maxL: state.axisLength.z }
+            ];
+
+            const sphereGeo = new THREE.SphereGeometry(0.04 * settings.points.size, 16, 16);
+
+            axes.forEach(axis => {
+                if (!settings.axis[axis.name]) return;
+
+                state.ticks.forEach(tick => {
+                    const posVal = tick.val;
+                    if (Math.abs(posVal) > axis.maxL) return;
+                    if (!settings.axis.neg && posVal < 0) return;
+
+                    const pos = axis.dir.clone().multiplyScalar(posVal);
+
+                    // Marker Sphere
+                    const mat = new THREE.MeshBasicMaterial({
+                        color: (state.intercepts[axis.name] === tick.str) ? 0xf59e0b : axis.color
+                    });
+                    const mesh = new THREE.Mesh(sphereGeo, mat);
+                    mesh.position.copy(pos);
+                    mesh.userData = { axis: axis.name.toUpperCase(), coordStr: tick.str, val: posVal };
+
+                    pointsGroup.add(mesh);
+                    clickablePoints.push(mesh);
+
+                    // Label
+                    if (settings.points.labels && posVal !== 0) {
+                        const lbl = createTextSprite(tick.str, '#f3f4f6', 20);
+                        const offset = axis.name === 'y' ? new THREE.Vector3(0.12, 0, 0) : new THREE.Vector3(0, 0.12, 0);
+                        lbl.position.copy(pos).add(offset);
+                        pointsGroup.add(lbl);
+                    }
+                });
+            });
+        }
+
+        function buildOctants() {
+            while(octantsGroup.children.length > 0) octantsGroup.remove(octantsGroup.children[0]);
+
+            if (!settings.octants.show) return;
+
+            const lx = state.axisLength.x;
+            const ly = state.axisLength.y;
+            const lz = state.axisLength.z;
+
+            const octantSigns = [
+                { id: 1, name: 'I (+,+,+)', sx: 1, sy: 1, sz: 1 },
+                { id: 2, name: 'II (+,+,-)', sx: 1, sy: 1, sz: -1 },
+                { id: 3, name: 'III (+,-,+)', sx: 1, sy: -1, sz: 1 },
+                { id: 4, name: 'IV (+,-,-)', sx: 1, sy: -1, sz: -1 },
+                { id: 5, name: 'V (-,+,+)', sx: -1, sy: 1, sz: 1 },
+                { id: 6, name: 'VI (-,+,-)', sx: -1, sy: 1, sz: -1 },
+                { id: 7, name: 'VII (-,-,+)', sx: -1, sy: -1, sz: 1 },
+                { id: 8, name: 'VIII (-,-,-)', sx: -1, sy: -1, sz: -1 }
+            ];
+
+            octantSigns.forEach(oct => {
+                const boxGeo = new THREE.BoxGeometry(lx, ly, lz);
+                const wfGeo = new THREE.WireframeGeometry(boxGeo);
+                const lineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.3 });
+                const lineSegs = new THREE.LineSegments(wfGeo, lineMat);
+
+                const pos = new THREE.Vector3(oct.sx * lx / 2, oct.sy * ly / 2, oct.sz * lz / 2);
+                lineSegs.position.copy(pos);
+                octantsGroup.add(lineSegs);
+
+                if (settings.octants.labels) {
+                    const lbl = createTextSprite(oct.name, '#c084fc', 18);
+                    lbl.position.copy(pos);
+                    octantsGroup.add(lbl);
+                }
+            });
+        }
+
+        function updatePlaneMesh() {
+            if (planeMesh) { scene.remove(planeMesh); planeMesh = null; }
+            if (wireframeMesh) { scene.remove(wireframeMesh); wireframeMesh = null; }
+            if (interceptPointsGroup) { scene.remove(interceptPointsGroup); interceptPointsGroup = null; }
+            if (interceptLinesGroup) { scene.remove(interceptLinesGroup); interceptLinesGroup = null; }
+
+            if (state.mode !== 'plane' || !settings.plane.show) return;
+
+            const ix = parseFraction(state.intercepts.x);
+            const iy = parseFraction(state.intercepts.y);
+            const iz = parseFraction(state.intercepts.z);
+
+            if (!isFinite(ix) && !isFinite(iy) && !isFinite(iz)) return;
+
+            const L = Math.max(state.axisLength.x, state.axisLength.y, state.axisLength.z) * 1.2;
+            let vertices = [];
+
+            let finites = 0;
+            if (isFinite(ix)) finites++;
+            if (isFinite(iy)) finites++;
+            if (isFinite(iz)) finites++;
+
+            interceptPointsGroup = new THREE.Group();
+            interceptLinesGroup = new THREE.Group();
+
+            if (finites === 3) {
+                const p1 = new THREE.Vector3(ix, 0, 0);
+                const p2 = new THREE.Vector3(0, iy, 0);
+                const p3 = new THREE.Vector3(0, 0, iz);
+
+                vertices = [
+                    p1.x, p1.y, p1.z,
+                    p2.x, p2.y, p2.z,
+                    p3.x, p3.y, p3.z
+                ];
+
+                addInterceptMarker(p1);
+                addInterceptMarker(p2);
+                addInterceptMarker(p3);
+
+                addInterceptLine(p1, p2);
+                addInterceptLine(p2, p3);
+                addInterceptLine(p3, p1);
+            } else if (finites === 2) {
+                let q = [];
+                if (!isFinite(iz)) { // Z = inf
+                    const p1 = new THREE.Vector3(ix, 0, -L);
+                    const p2 = new THREE.Vector3(ix, 0, L);
+                    const p3 = new THREE.Vector3(0, iy, L);
+                    const p4 = new THREE.Vector3(0, iy, -L);
+                    q = [p1, p2, p3, p4];
+
+                    addInterceptMarker(new THREE.Vector3(ix, 0, 0));
+                    addInterceptMarker(new THREE.Vector3(0, iy, 0));
+                    addInterceptLine(new THREE.Vector3(ix, 0, 0), new THREE.Vector3(0, iy, 0));
+                } else if (!isFinite(iy)) { // Y = inf
+                    const p1 = new THREE.Vector3(ix, -L, 0);
+                    const p2 = new THREE.Vector3(ix, L, 0);
+                    const p3 = new THREE.Vector3(0, L, iz);
+                    const p4 = new THREE.Vector3(0, -L, iz);
+                    q = [p1, p2, p3, p4];
+
+                    addInterceptMarker(new THREE.Vector3(ix, 0, 0));
+                    addInterceptMarker(new THREE.Vector3(0, 0, iz));
+                    addInterceptLine(new THREE.Vector3(ix, 0, 0), new THREE.Vector3(0, 0, iz));
+                } else if (!isFinite(ix)) { // X = inf
+                    const p1 = new THREE.Vector3(-L, iy, 0);
+                    const p2 = new THREE.Vector3(L, iy, 0);
+                    const p3 = new THREE.Vector3(L, 0, iz);
+                    const p4 = new THREE.Vector3(-L, 0, iz);
+                    q = [p1, p2, p3, p4];
+
+                    addInterceptMarker(new THREE.Vector3(0, iy, 0));
+                    addInterceptMarker(new THREE.Vector3(0, 0, iz));
+                    addInterceptLine(new THREE.Vector3(0, iy, 0), new THREE.Vector3(0, 0, iz));
+                }
+
+                vertices = [
+                    q[0].x, q[0].y, q[0].z,  q[1].x, q[1].y, q[1].z,  q[2].x, q[2].y, q[2].z,
+                    q[0].x, q[0].y, q[0].z,  q[2].x, q[2].y, q[2].z,  q[3].x, q[3].y, q[3].z
+                ];
+            } else if (finites === 1) {
+                let q = [];
+                if (isFinite(ix)) {
+                    q = [new THREE.Vector3(ix, -L, -L), new THREE.Vector3(ix, L, -L), new THREE.Vector3(ix, L, L), new THREE.Vector3(ix, -L, L)];
+                    addInterceptMarker(new THREE.Vector3(ix, 0, 0));
+                } else if (isFinite(iy)) {
+                    q = [new THREE.Vector3(-L, iy, -L), new THREE.Vector3(L, iy, -L), new THREE.Vector3(L, iy, L), new THREE.Vector3(-L, iy, L)];
+                    addInterceptMarker(new THREE.Vector3(0, iy, 0));
+                } else if (isFinite(iz)) {
+                    q = [new THREE.Vector3(-L, -L, iz), new THREE.Vector3(L, -L, iz), new THREE.Vector3(L, L, iz), new THREE.Vector3(-L, L, iz)];
+                    addInterceptMarker(new THREE.Vector3(0, 0, iz));
+                }
+
+                vertices = [
+                    q[0].x, q[0].y, q[0].z,  q[1].x, q[1].y, q[1].z,  q[2].x, q[2].y, q[2].z,
+                    q[0].x, q[0].y, q[0].z,  q[2].x, q[2].y, q[2].z,  q[3].x, q[3].y, q[3].z
+                ];
+            }
+
+            if (vertices.length > 0) {
+                const geo = new THREE.BufferGeometry();
+                geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+                geo.computeVertexNormals();
+
+                const mat = new THREE.MeshPhongMaterial({
+                    color: 0x06b6d4,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: settings.plane.opacity,
+                    depthWrite: false
+                });
+
+                planeMesh = new THREE.Mesh(geo, mat);
+                scene.add(planeMesh);
+
+                if (settings.plane.wireframe) {
+                    const wfGeo = new THREE.WireframeGeometry(geo);
+                    const wfMat = new THREE.LineBasicMaterial({ color: 0x67e8f9, linewidth: 2 });
+                    wireframeMesh = new THREE.LineSegments(wfGeo, wfMat);
+                    scene.add(wireframeMesh);
+                }
+
+                if (settings.plane.showPoints) scene.add(interceptPointsGroup);
+                if (settings.plane.showLines) scene.add(interceptLinesGroup);
+            }
+        }
+
+        function addInterceptMarker(pos) {
+            const geo = new THREE.SphereGeometry(0.06, 16, 16);
+            const mat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.copy(pos);
+            interceptPointsGroup.add(mesh);
+        }
+
+        function addInterceptLine(p1, p2) {
+            const geo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+            const mat = new THREE.LineBasicMaterial({ color: 0xf59e0b, linewidth: 2 });
+            const line = new THREE.Line(geo, mat);
+            interceptLinesGroup.add(line);
+        }
+
+        function updateDirectionVisual() {
+            while(directionGroup.children.length > 0) directionGroup.remove(directionGroup.children[0]);
+
+            if (state.mode !== 'direction') return;
+
+            const u = state.direction.u;
+            const v = state.direction.v;
+            const w = state.direction.w;
+
+            const target = new THREE.Vector3(u, v, w);
+            const len = target.length();
+
+            if (len > 0) {
+                const dir = target.clone().normalize();
+                const arrow = new THREE.ArrowHelper(dir, new THREE.Vector3(0,0,0), len, 0xc084fc, 0.2, 0.1);
+                directionGroup.add(arrow);
+
+                // Target sphere
+                const sph = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), new THREE.MeshBasicMaterial({ color: 0xc084fc }));
+                sph.position.copy(target);
+                directionGroup.add(sph);
+
+                // Label
+                const strHtml = `[${formatOverbarUnicode(u)}${formatOverbarUnicode(v)}${formatOverbarUnicode(w)}]`;
+                const lbl = createTextSprite(strHtml, '#c084fc', 26);
+                lbl.position.copy(target).add(new THREE.Vector3(0.15, 0.15, 0.15));
+                directionGroup.add(lbl);
+            }
+        }
+
+        function updateFamilyVisual() {
+            while(familyGroup.children.length > 0) familyGroup.remove(familyGroup.children[0]);
+
+            if (state.mode !== 'family') return;
+
+            let planesList = [];
+            if (state.family === '100') {
+                planesList = [
+                    {x:'1',y:'inf',z:'inf'}, {x:'-1',y:'inf',z:'inf'},
+                    {x:'inf',y:'1',z:'inf'}, {x:'inf',y:'-1',z:'inf'},
+                    {x:'inf',y:'inf',z:'1'}, {x:'inf',y:'inf',z:'-1'}
+                ];
+            } else if (state.family === '110') {
+                planesList = [
+                    {x:'1',y:'1',z:'inf'}, {x:'1',y:'-1',z:'inf'}, {x:'-1',y:'1',z:'inf'}, {x:'-1',y:'-1',z:'inf'},
+                    {x:'1',y:'inf',z:'1'}, {x:'1',y:'inf',z:'-1'}, {x:'-1',y:'inf',z:'1'}, {x:'-1',y:'inf',z:'-1'},
+                    {x:'inf',y:'1',z:'1'}, {x:'inf',y:'1',z:'-1'}, {x:'inf',y:'-1',z:'1'}, {x:'inf',y:'-1',z:'-1'}
+                ];
+            } else if (state.family === '111') {
+                planesList = [
+                    {x:'1',y:'1',z:'1'}, {x:'1',y:'1',z:'-1'}, {x:'1',y:'-1',z:'1'}, {x:'1',y:'-1',z:'-1'},
+                    {x:'-1',y:'1',z:'1'}, {x:'-1',y:'1',z:'-1'}, {x:'-1',y:'-1',z:'1'}, {x:'-1',y:'-1',z:'-1'}
+                ];
+            }
+
+            const L = 1.0;
+            planesList.forEach(p => {
+                const ix = parseFraction(p.x);
+                const iy = parseFraction(p.y);
+                const iz = parseFraction(p.z);
+
+                let verts = [];
+                if (isFinite(ix) && isFinite(iy) && isFinite(iz)) {
+                    verts = [ix,0,0, 0,iy,0, 0,0,iz];
+                } else if (isFinite(ix) && isFinite(iy)) {
+                    verts = [ix,0,-L, ix,0,L, 0,iy,L, ix,0,-L, 0,iy,L, 0,iy,-L];
+                } else if (isFinite(ix)) {
+                    verts = [ix,-L,-L, ix,L,-L, ix,L,L, ix,-L,-L, ix,L,L, ix,-L,L];
+                }
+
+                if (verts.length > 0) {
+                    const geo = new THREE.BufferGeometry();
+                    geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+                    const mat = new THREE.MeshPhongMaterial({
+                        color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.35
+                    });
+                    const m = new THREE.Mesh(geo, mat);
+                    familyGroup.add(m);
+                }
+            });
+        }
+
+        function buildAllVisuals() {
+            buildAxes();
+            buildGrid();
+            buildPoints();
+            buildOctants();
+            updatePlaneMesh();
+            updateDirectionVisual();
+            updateFamilyVisual();
+        }
+
+        /* ==========================================================================
+           INTERACTION & UI UPDATES
+           ========================================================================== */
+
+        function populateInterceptDropdowns() {
+            const selects = document.querySelectorAll('.intercept-select');
+            selects.forEach(sel => {
+                const currentVal = state.intercepts[sel.dataset.axis];
+                sel.innerHTML = '';
+
+                // Option Infinity
+                const optInf = document.createElement('option');
+                optInf.value = 'inf';
+                optInf.textContent = '∞';
+                sel.appendChild(optInf);
+
+                // Option Ticks sorted
+                const sortedTicks = [...state.ticks].sort((a,b) => a.val - b.val);
+                sortedTicks.forEach(t => {
+                    const opt = document.createElement('option');
+                    opt.value = t.str;
+                    opt.textContent = t.str;
+                    sel.appendChild(opt);
+                });
+
+                sel.value = currentVal;
+            });
+        }
+
+        function updateCalculationUI() {
+            const alertBox = document.getElementById('alert-message');
+            alertBox.style.display = 'none';
+
+            if (state.mode === 'plane') {
+                const res = calculateMillerIndices(state.intercepts.x, state.intercepts.y, state.intercepts.z);
+                
+                if (res.error) {
+                    alertBox.className = 'alert-box alert-warning';
+                    alertBox.textContent = res.error;
+                    alertBox.style.display = 'block';
+                } else if (res.warning) {
+                    alertBox.className = 'alert-box alert-info';
+                    alertBox.textContent = res.warning;
+                    alertBox.style.display = 'block';
+                }
+
+                document.getElementById('calc-intercepts').textContent = res.intercepts || '(-)';
+                document.getElementById('calc-reciprocal').textContent = res.reciprocal || '(-)';
+                document.getElementById('calc-ratio').textContent = res.ratio || '(-)';
+                document.getElementById('calc-miller').innerHTML = res.millerHtml || '(-)';
+            } else if (state.mode === 'direction') {
+                const u = state.direction.u;
+                const v = state.direction.v;
+                const w = state.direction.w;
+                document.getElementById('calc-intercepts').textContent = `[${u}, ${v}, ${w}]`;
+                document.getElementById('calc-reciprocal').textContent = 'Vektor Arah Arah Kristal';
+                document.getElementById('calc-ratio').textContent = `${u} : ${v} : ${w}`;
+                document.getElementById('calc-miller').innerHTML = `[${formatOverbarHtml(u)}${formatOverbarHtml(v)}${formatOverbarHtml(w)}]`;
+            } else if (state.mode === 'family') {
+                document.getElementById('calc-intercepts').textContent = `Family {${state.family}}`;
+                document.getElementById('calc-reciprocal').textContent = 'Keluarga Bidang Ekuivalen';
+                document.getElementById('calc-ratio').textContent = 'Simetri Kristal';
+                document.getElementById('calc-miller').innerHTML = `{${state.family}}`;
+            }
+        }
+
+        /* ==========================================================================
+           EVENT HANDLERS
+           ========================================================================== */
+
+        function setupEventListeners() {
+            // Mode Select
+            document.getElementById('sim-mode').addEventListener('change', (e) => {
+                state.mode = e.target.value;
+                document.getElementById('panel-plane').style.display = (state.mode === 'plane') ? 'block' : 'none';
+                document.getElementById('panel-direction').style.display = (state.mode === 'direction') ? 'block' : 'none';
+                document.getElementById('panel-family').style.display = (state.mode === 'family') ? 'block' : 'none';
+
+                updateCalculationUI();
+                buildAllVisuals();
+            });
+
+            // Intercept Dropdowns
+            document.querySelectorAll('.intercept-select').forEach(sel => {
+                sel.addEventListener('change', (e) => {
+                    const axis = e.target.dataset.axis;
+                    state.intercepts[axis] = e.target.value;
+                    updateCalculationUI();
+                    buildPoints();
+                    updatePlaneMesh();
+                });
+            });
+
+            // Presets Buttons
+            document.querySelectorAll('.btn-preset').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const preset = btn.dataset.preset.split(',');
+                    state.intercepts.x = preset[0];
+                    state.intercepts.y = preset[1];
+                    state.intercepts.z = preset[2];
+
+                    populateInterceptDropdowns();
+                    updateCalculationUI();
+                    buildPoints();
+                    updatePlaneMesh();
+                });
+            });
+
+            // Direction Inputs
+            ['u','v','w'].forEach(comp => {
+                document.getElementById(`dir-${comp}`).addEventListener('input', (e) => {
+                    state.direction[comp] = parseInt(e.target.value) || 0;
+                    updateCalculationUI();
+                    updateDirectionVisual();
+                });
+            });
+
+            // Family Select
+            document.getElementById('family-select').addEventListener('change', (e) => {
+                state.family = e.target.value;
+                updateCalculationUI();
+                updateFamilyVisual();
+            });
+
+            // Add Custom Coordinate
+            document.getElementById('btn-add-coord').addEventListener('click', () => {
+                const input = document.getElementById('custom-coord-input');
+                const valStr = input.value.trim();
+                if (!valStr) return;
+
+                const numericVal = parseFraction(valStr);
+                if (isNaN(numericVal)) return;
+
+                if (!state.ticks.some(t => t.str === valStr)) {
+                    state.ticks.push({ str: valStr, val: numericVal });
+                    populateInterceptDropdowns();
+                    buildPoints();
+                }
+                input.value = '';
+            });
+
+            // Settings Controls
+            document.getElementById('toggle-axis-x').addEventListener('change', e => { settings.axis.x = e.target.checked; buildAxes(); buildPoints(); });
+            document.getElementById('toggle-axis-y').addEventListener('change', e => { settings.axis.y = e.target.checked; buildAxes(); buildPoints(); });
+            document.getElementById('toggle-axis-z').addEventListener('change', e => { settings.axis.z = e.target.checked; buildAxes(); buildPoints(); });
+            document.getElementById('toggle-axis-neg').addEventListener('change', e => { settings.axis.neg = e.target.checked; buildAxes(); buildPoints(); });
+
+            ['x','y','z'].forEach(ax => {
+                document.getElementById(`range-axis-len-${ax}`).addEventListener('input', e => {
+                    const val = parseFloat(e.target.value);
+                    state.axisLength[ax] = val;
+                    document.getElementById(`val-axis-len-${ax}`).textContent = val.toFixed(1);
+                    buildAllVisuals();
+                });
+            });
+
+            document.getElementById('toggle-grid').addEventListener('change', e => { settings.grid.show = e.target.checked; buildGrid(); });
+            document.getElementById('range-grid-opacity').addEventListener('input', e => {
+                settings.grid.opacity = parseFloat(e.target.value);
+                document.getElementById('val-grid-opacity').textContent = settings.grid.opacity.toFixed(2);
+                buildGrid();
+            });
+
+            document.getElementById('toggle-octants').addEventListener('change', e => { settings.octants.show = e.target.checked; buildOctants(); });
+            document.getElementById('toggle-octant-labels').addEventListener('change', e => { settings.octants.labels = e.target.checked; buildOctants(); });
+
+            document.getElementById('toggle-points').addEventListener('change', e => { settings.points.show = e.target.checked; buildPoints(); });
+            document.getElementById('toggle-point-labels').addEventListener('change', e => { settings.points.labels = e.target.checked; buildPoints(); });
+            document.getElementById('range-point-size').addEventListener('input', e => {
+                settings.points.size = parseFloat(e.target.value);
+                document.getElementById('val-point-size').textContent = settings.points.size.toFixed(1);
+                buildPoints();
+            });
+
+            document.getElementById('toggle-show-plane').addEventListener('change', e => { settings.plane.show = e.target.checked; updatePlaneMesh(); });
+            document.getElementById('toggle-plane-wireframe').addEventListener('change', e => { settings.plane.wireframe = e.target.checked; updatePlaneMesh(); });
+            document.getElementById('toggle-intercept-points').addEventListener('change', e => { settings.plane.showPoints = e.target.checked; updatePlaneMesh(); });
+            document.getElementById('toggle-intercept-lines').addEventListener('change', e => { settings.plane.showLines = e.target.checked; updatePlaneMesh(); });
+            document.getElementById('range-plane-opacity').addEventListener('input', e => {
+                settings.plane.opacity = parseFloat(e.target.value);
+                document.getElementById('val-plane-opacity').textContent = settings.plane.opacity.toFixed(2);
+                updatePlaneMesh();
+            });
+
+            // Camera Views Buttons
+            document.getElementById('btn-reset-view').addEventListener('click', () => { camera.position.set(3.5, 3.0, 4.5); controls.target.set(0,0,0); controls.update(); });
+            document.getElementById('btn-top-view').addEventListener('click', () => { camera.position.set(0, 6.0, 0.001); controls.target.set(0,0,0); controls.update(); });
+            document.getElementById('btn-front-view').addEventListener('click', () => { camera.position.set(0, 0, 6.0); controls.target.set(0,0,0); controls.update(); });
+            document.getElementById('btn-side-view').addEventListener('click', () => { camera.position.set(6.0, 0, 0); controls.target.set(0,0,0); controls.update(); });
+        }
+
+        /* ==========================================================================
+           RAYCASTING & MOUSE EVENTS
+           ========================================================================== */
+
+        function onMouseMove(event) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(clickablePoints);
+
+            if (intersects.length > 0) {
+                const hit = intersects[0].object;
+                const data = hit.userData;
+                tooltip.style.display = 'block';
+                tooltip.style.left = (event.clientX - rect.left + 15) + 'px';
+                tooltip.style.top = (event.clientY - rect.top + 15) + 'px';
+                tooltip.innerHTML = `
+                    <b>Axis:</b> Sumbu ${data.axis}<br>
+                    <b>Coordinate:</b> ${data.coordStr}<br>
+                    <b>Sign:</b> ${data.val > 0 ? 'Positive' : data.val < 0 ? 'Negative' : 'Origin'}
+                `;
+                document.body.style.cursor = 'pointer';
+            } else {
+                tooltip.style.display = 'none';
+                document.body.style.cursor = 'default';
+            }
+        }
+
+        function onCanvasClick(event) {
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(clickablePoints);
+
+            if (intersects.length > 0) {
+                const hit = intersects[0].object;
+                const data = hit.userData;
+                const axisLower = data.axis.toLowerCase();
+
+                if (state.mode === 'plane') {
+                    state.intercepts[axisLower] = data.coordStr;
+                    populateInterceptDropdowns();
+                    updateCalculationUI();
+                    buildPoints();
+                    updatePlaneMesh();
+                }
+            }
+        }
+
+        function onWindowResize() {
+            const width = canvasContainer.clientWidth;
+            const height = canvasContainer.clientHeight;
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // STARTUP
+        window.addEventListener('DOMContentLoaded', () => {
+            populateInterceptDropdowns();
+            initThree();
+            setupEventListeners();
+            updateCalculationUI();
+        });
+    </script>
+</body>
+</html>
